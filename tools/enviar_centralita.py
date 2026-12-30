@@ -9,7 +9,7 @@ cerebro-centralita.vercel.app, cabecera X-Factory-Key) o la variable
 CENTRALITA_KEY. No hace falta ningún permiso de Google: la centralita da un
 enlace de subida de un solo uso y el vídeo se sube tal cual, sin recomprimir.
 """
-import argparse, json, mimetypes, os, sys, time, urllib.error, urllib.request
+import argparse, copy, json, mimetypes, os, sys, time, urllib.error, urllib.request
 
 URL = os.environ.get("CENTRALITA_URL", "https://cerebro-centralita.vercel.app")
 CHUNK = 32 * 1024 * 1024  # múltiplo de 256 KiB
@@ -30,6 +30,26 @@ def offset_actual(link, size):
     return 0
 
 
+ESPERAS = [120, 300, 600, 600]  # segundos entre intentos si Vercel bloquea (27 min en total)
+
+
+def pedir_enlace(req):
+    """Pide el enlace de subida. Si sale el bloqueo temporal de Vercel, espera y reintenta."""
+    for espera in ESPERAS + [None]:
+        try:
+            # copia por intento: urllib modifica la petición al pasar por el proxy
+            with urllib.request.urlopen(copy.copy(req), timeout=60) as r:
+                return json.loads(r.read())["uploadUrl"]
+        except urllib.error.HTTPError as e:
+            texto = e.read().decode(errors="replace")
+            if "Vercel Security Checkpoint" not in texto:
+                sys.exit(f"La centralita rechazó la petición ({e.code}): {texto[:500]}")
+            if espera is None:
+                sys.exit(f"Vercel sigue bloqueando el envío ({e.code}, Security Checkpoint) tras {len(ESPERAS) + 1} intentos. El vídeo NO se ha enviado: prueba más tarde.")
+            log(f"Bloqueo temporal de Vercel ({e.code}). Reintento en {espera // 60} min…")
+            time.sleep(espera)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("file")
@@ -45,11 +65,7 @@ def main():
     req = urllib.request.Request(f"{URL}/api/nuevo", data=body, method="POST", headers={
         "Content-Type": "application/json",
         "X-Factory-Key": os.environ.get("CENTRALITA_KEY", "proxy-injected")})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            link = json.loads(r.read())["uploadUrl"]
-    except urllib.error.HTTPError as e:
-        sys.exit(f"La centralita rechazó la petición ({e.code}): {e.read().decode(errors='replace')}")
+    link = pedir_enlace(req)
 
     log(f"Subiendo {size / 1e6:.1f} MB a la centralita…")
     offset, fallos = 0, 0

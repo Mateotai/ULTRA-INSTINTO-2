@@ -1,3 +1,3 @@
 # Proyecto Ultra Instinto 2
 
-Al terminar cada vídeo final (MP4 vertical en calidad máxima, no la copia ligera), envíalo a la centralita con `python3 tools/enviar_centralita.py RUTA.mp4 --titulo "TÍTULO DEL VÍDEO" --canal "Echando Raíces" --fabrica "Proyecto Ultra Instinto 2"`. Así aparece en la centralita para subirlo a YouTube. No lo subas a YouTube por otro camino.
+Al terminar cada vídeo final (MP4 vertical en calidad máxima, no la copia ligera), envíalo a la centralita con `python3 tools/enviar_centralita.py RUTA.mp4 --titulo "TÍTULO DEL VÍDEO" --canal "Echando Raíces" --fabrica "Proyecto Ultra Instinto 2"`. Así aparece en la centralita para subirlo a YouTube. No lo subas a YouTube por otro camino. Lanzar el envío en segundo plano, con 60 minutos de límite: si Vercel lo bloquea, el script espera y reintenta solo hasta 27 minutos. No lanzar otro envío del mismo vídeo mientras tanto. El vídeo está entregado solo cuando el script imprime "ok": true.
